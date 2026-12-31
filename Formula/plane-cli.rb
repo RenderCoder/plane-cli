@@ -1,24 +1,24 @@
 class PlaneCli < Formula
   desc "AI-agent-friendly CLI for Plane"
   homepage "https://github.com/RenderCoder/plane-cli"
-  version "0.1.9"
+  version "0.1.10"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.9/plane-cli-darwin-arm64.tar.gz"
-      sha256 "c15e0be1c6d03b7e3098fbf89b748f9b3e1f2c259523953d04eecae0aa185a7c"
+      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.10/plane-cli-darwin-arm64.tar.gz"
+      sha256 "63815426faa17ef9ef658d26815b0c762c2b04027f5964b36cb564e1247ec200"
     end
     on_intel do
-      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.9/plane-cli-darwin-x64.tar.gz"
-      sha256 "65440fac4168b7337d1d6ae24a7e2c7c6682573991936f395a217c2f2985bfe2"
+      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.10/plane-cli-darwin-x64.tar.gz"
+      sha256 "4480cea26f2fcc305c4419acfd17ca9c93ec2d697e841aa1af59787243459d00"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.9/plane-cli-linux-x64.tar.gz"
-      sha256 "69e55c41096231fbde0fc6e04d86b984add0a3428ce266eff52569ef63534034"
+      url "https://github.com/RenderCoder/plane-cli/releases/download/plane-cli-v0.1.10/plane-cli-linux-x64.tar.gz"
+      sha256 "eb5901549587c06441264890d9fab614e5be1e3e3b110a23668c160561f25991"
     end
   end
 
