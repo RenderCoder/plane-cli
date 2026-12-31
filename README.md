@@ -232,10 +232,13 @@ plane-cli issue relation list PROJ-12 --type blocked_by
 plane-cli issue relation create PROJ-12 --type blocked_by --target PROJ-10,PROJ-11
 ```
 
-### Inline Images & File Attachments
+### Inline Images, Comment Attachments & Issue Attachments
 
-- **Inline images (`--image`)** embed JPEG/PNG/WebP/GIF images inside Issue descriptions or comments via `description-assets` (if unavailable on the server, returns `DESCRIPTION_ASSET_API_UNAVAILABLE` and never silently falls back to attachments).
-- **File attachments (`issue attachment`)** upload general files (ZIP, PDF, Office docs, CSV, etc.) through the standard attachment API. Upload credentials and signed storage URLs are never printed, even with `--raw`.
+Three media/file surfaces are strictly isolated and never fall back to one another:
+
+- **Inline images (`--image`)** embed JPEG/PNG/WebP/GIF images inside Issue descriptions or comments via `description-assets` (if unavailable on the server, returns `DESCRIPTION_ASSET_API_UNAVAILABLE`).
+- **Comment attachments (`issue comment --file` / `issue comment attachment`)** attach general files (ZIP, PDF, HTML reports, logs, Office docs, CSV, etc.) to a specific comment without altering `comment_html`. Repeat `--file PATH` to upload multiple files when creating a comment. If a later attachment fails after the comment is created, the CLI returns `COMMENT_ATTACHMENT_PARTIAL` with `comment_id`, uploaded metadata, and exact `issue comment attachment upload` retry commands (never re-run `issue comment`). `download` follows the 302 redirect manually without forwarding `X-Api-Key`; `preview` fetches HTML attachment bytes directly through the server preview endpoint; `remove` requires `--yes`.
+- **Issue attachments (`issue attachment`)** upload general files to the work-item attachment panel. Upload credentials and signed storage URLs are never printed, even with `--raw`.
 
 ```bash
 # Inline images
@@ -243,14 +246,22 @@ plane-cli issue comment PROJ-12 --body "Screenshot attached" --image ./result.pn
 plane-cli issue update PROJ-12 --description "Updated diagram" --image ./a.png,./b.png
 plane-cli issue image download PROJ-12 <image-id> --output ./result.png
 
-# File attachments
+# Comment attachments (single-step on create or manage on an existing comment)
+plane-cli issue comment PROJ-12 --body "Report and logs attached" --file ./bundle.zip --file ./report.html
+plane-cli issue comment attachment upload PROJ-12 <comment-id> --file ./extra.pdf
+plane-cli issue comment attachment list PROJ-12 <comment-id>
+plane-cli issue comment attachment download PROJ-12 <comment-id> <attachment-id> --output ./bundle.zip
+plane-cli issue comment attachment preview PROJ-12 <comment-id> <attachment-id> --output ./report.html
+plane-cli issue comment attachment remove PROJ-12 <comment-id> <attachment-id> --yes
+
+# Issue-level attachments
 plane-cli issue attachment upload PROJ-12 --file ./bundle.zip
 plane-cli issue attachment upload PROJ-12 --file ./export.custom --content-type text/csv
 plane-cli issue attachment list PROJ-12
 plane-cli issue attachment download PROJ-12 <attachment-id> --output ./bundle.zip
 ```
 
-Both download commands require `--output PATH` and refuse to overwrite existing files unless `--force` is specified.
+All download and preview commands require `--output PATH` and refuse to overwrite existing files unless `--force` is specified. `text/html` attachments require a `.html` or `.htm` filename extension.
 
 ### Personal Notifications
 
@@ -306,6 +317,7 @@ plane-cli intake list --project PROJ --status pending
 | `UNSUPPORTED` | Endpoint not supported by the target Plane API (e.g. `relation remove`, missing `--source` capability). |
 | `WRITE_VERIFY` | Post-write readback detected that explicit dates or rich-text structure did not persist. |
 | `WRITE_RESULT_UNKNOWN` | Comment write timed out or returned incomplete state; inspect read-only before retrying. |
+| `COMMENT_ATTACHMENT_PARTIAL` | Comment was created, but one or more `--file` uploads failed; use the returned `comment_id` and `issue comment attachment upload` to retry remaining files without re-posting the comment. |
 | `DESCRIPTION_ASSET_API_UNAVAILABLE` | Server has not deployed `description-assets`; do not fall back to attachments. |
 | `CHECKSUM_MISMATCH` | Downloaded release archive failed `.sha256` verification; binary was not replaced. |
 

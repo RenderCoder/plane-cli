@@ -89,11 +89,31 @@ plane-cli issue relation create PROJ-12 --type TYPE --target PROJ-13[,PROJ-14...
 
 `plane-cli notification list` 走标准 API，不需要打开 Pro。分页收到 `next_cursor` 时必须沿用首请求的 `--per-page`；常用过滤为 `--read false`、`--mentioned true`。用户确认某条通知已处理后，使用 `plane-cli notification mark-read <notification-id>` 标记已读；只在命令返回成功后视为已读。
 
-## 正文图片与任务附件
+## 正文图片、评论附件与任务附件（严格区分三类路径）
 
-**正文图片（`--image`）**：在任务描述或评论正文嵌入图片时使用 `--image PATH[,PATH]`，不要拼 URL、base64 或原始 HTML。文件必须为非空 JPEG、PNG、WebP 或 GIF。若服务端未部署 `description-assets` 增强接口，CLI 会返回 `DESCRIPTION_ASSET_API_UNAVAILABLE`，立即停止并汇报边界，不要回退为附件。下载正文图片用 `plane-cli issue image download KEY IMAGE_ID --output PATH`（默认拒绝覆盖已有文件，除非传 `--force`）。
+三类资源相互隔离，**禁止混用或互相降级**：
 
-**任务附件（`issue attachment`）**：上传 ZIP、PDF、文档或其他文件到任务附件面板时使用 `issue attachment upload`，不要误用 `--image`：
+1. **正文图片（`--image`）**：在任务描述或评论正文嵌入图片时使用 `--image PATH[,PATH]`，不要拼 URL、base64 或原始 HTML。文件必须为非空 JPEG、PNG、WebP 或 GIF。若服务端未部署 `description-assets` 增强接口，CLI 会返回 `DESCRIPTION_ASSET_API_UNAVAILABLE`，立即停止并汇报边界，不要回退为附件。下载正文图片用 `plane-cli issue image download KEY IMAGE_ID --output PATH`（默认拒绝覆盖已有文件，除非传 `--force`）。
+2. **评论附件（`issue comment --file` / `issue comment attachment`）**：在发评论时附带文件，或对已有评论补传、查看、下载、预览、删除文件附件（挂载在具体某条评论下方，不改写 `comment_html`）：
+
+```bash
+# 发评论并附带一个或多个文件（支持与 --source ai、--image 组合；可重复传多个 --file）
+plane-cli issue comment PROJ-12 --body "附上日志包和报告" --file ./bundle.zip --file ./report.html
+plane-cli issue comment PROJ-12 --source ai --body "阶段产物已上传" --file ./result.pdf
+
+# 对已有评论管理附件
+plane-cli issue comment attachment upload PROJ-12 <comment-id> --file ./extra.zip
+plane-cli issue comment attachment upload PROJ-12 <comment-id> --file ./data.custom --content-type text/csv
+plane-cli issue comment attachment list PROJ-12 <comment-id>
+plane-cli issue comment attachment download PROJ-12 <comment-id> <attachment-id> --output ./bundle.zip
+plane-cli issue comment attachment preview PROJ-12 <comment-id> <attachment-id> --output ./report.html
+plane-cli issue comment attachment remove PROJ-12 <comment-id> <attachment-id> --yes
+```
+
+   - **部分失败严禁重发评论**：`issue comment --file` 先建评论再逐个上传附件；若评论已成功而某附件失败，CLI 会返回 `COMMENT_ATTACHMENT_PARTIAL`，并给出已创建的 `comment_id`、已成功附件列表和精确补传命令。**绝不重跑 `issue comment`**（否则会产生重复评论），改用 `issue comment attachment upload KEY COMMENT_ID --file PATH` 补传剩余文件，也不得静默降级为任务附件。
+   - **已有评论补传**：`issue comment update` 只改正文/正文图片，不接受 `--file`；给已有评论补传或删除附件统一用 `issue comment attachment upload` / `remove --yes`。
+   - **HTML 与安全约束**：`text/html` 附件文件名必须以 `.html` 或 `.htm` 结尾；`preview` 用于通过服务端安全预览接口保存 HTML 附件；`download` 与 `preview` 均默认拒绝覆盖已有文件（仅传 `--force` 覆盖），且绝不输出上传凭证或签名存储 URL。
+3. **任务附件（`issue attachment`）**：上传文件到**任务整体附件面板**（非某条评论下方）时使用 `issue attachment upload`，不要误用 `--image`：
 
 ```bash
 plane-cli issue attachment upload PROJ-12 --file ./bundle.zip
@@ -103,7 +123,7 @@ plane-cli issue attachment list PROJ-12
 plane-cli issue attachment download PROJ-12 <attachment-id> --output ./bundle.zip
 ```
 
-每次上传单个可读、非空普通文件，路径含空格须加引号；附件接口走标准 Plane API，即使 `--raw` 也不输出上传凭证或签名 URL。直传失败不继续确认；确认/回读失败时先执行 `issue attachment list KEY` 核查，避免重复上传。
+每次上传单个可读、非空普通文件，路径含空格须加引号；附件接口走标准 Plane API，即使 `--raw` 也不输出上传凭证或签名 URL。直传失败不继续确认；确认/回读失败时先执行 `list` 核查，避免重复上传。
 
 ## 自动化评论来源（`--source`）
 
@@ -150,10 +170,15 @@ plane-cli issue create --project PROJ --title "任务标题" \
   --module "后端" --state "In Progress" --assignee "alice"
 plane-cli issue update PROJ-12 --state "Done" --parent PROJ-10
 
-# 4. 评论（普通 / AI 进展 / 带正文图片）
+# 4. 评论（普通 / AI 进展 / 带正文图片 / 带评论附件）
 plane-cli issue comment PROJ-12 --body "$body"
 plane-cli issue comment PROJ-12 --source ai --body "$body"
 plane-cli issue comment PROJ-12 --body "$body" --image ./screenshot.png
+plane-cli issue comment PROJ-12 --body "$body" --file ./bundle.zip --file ./report.html
+plane-cli issue comment attachment list PROJ-12 <comment-id>
+plane-cli issue comment attachment download PROJ-12 <comment-id> <attachment-id> --output ./bundle.zip
+plane-cli issue comment attachment preview PROJ-12 <comment-id> <attachment-id> --output ./report.html
+plane-cli issue comment attachment remove PROJ-12 <comment-id> <attachment-id> --yes
 
 # 5. 任务关系与通知
 plane-cli issue relation create PROJ-12 --type blocked_by --target PROJ-11

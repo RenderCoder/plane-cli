@@ -185,7 +185,7 @@ plane-cli issue comment get PROJ-12 <comment-id> --raw
 - 写前只读预检返回 `UNSUPPORTED` 时零 `POST` 退出；
 - 若写入返回 `WRITE_RESULT_UNKNOWN`、`COMMENT_SOURCE_MISMATCH` 或 `ASSET_BIND`，**严禁盲目重发 `POST` 或补发普通副本**，先执行 `issue comment get` / `issue comment list` 只读核查落库状态。
 
-### 5.5 正文图片与任务附件
+### 5.5 正文图片、评论附件与任务附件
 
 ```bash
 # 正文图片（嵌入描述或评论，仅限 JPEG/PNG/WebP/GIF）
@@ -194,7 +194,15 @@ plane-cli issue comment PROJ-12 --body "验收截图" --image ./s1.png,./s2.png
 plane-cli issue comment update PROJ-12 <comment-id> --body "补充截图" --image ./s3.png
 plane-cli issue image download PROJ-12 <image-id> --output ./arch.png
 
-# 任务附件（ZIP/PDF/文档等，走标准附件 API）
+# 评论附件（挂载在某条评论下方，不改写 comment_html）
+plane-cli issue comment PROJ-12 --body "附上测试包与 HTML 报告" --file ./bundle.zip --file ./report.html
+plane-cli issue comment attachment upload PROJ-12 <comment-id> --file ./extra.pdf
+plane-cli issue comment attachment list PROJ-12 <comment-id>
+plane-cli issue comment attachment download PROJ-12 <comment-id> <attachment-id> --output ./bundle.zip
+plane-cli issue comment attachment preview PROJ-12 <comment-id> <attachment-id> --output ./report.html
+plane-cli issue comment attachment remove PROJ-12 <comment-id> <attachment-id> --yes
+
+# 任务级附件（ZIP/PDF/文档等，挂载在任务附件面板）
 plane-cli issue attachment upload PROJ-12 --file ./release-notes.pdf
 plane-cli issue attachment upload PROJ-12 --file ./data.custom --content-type text/csv
 plane-cli issue attachment list PROJ-12
@@ -203,8 +211,10 @@ plane-cli issue attachment download PROJ-12 <attachment-id> --output ./release-n
 
 安全与防重要点：
 - `--output PATH` 默认拒绝覆盖已有文件，仅传 `--force` 覆盖；
-- 上传和下载均不输出直传签名 URL 或表单凭证（含 `--raw`）；
-- 附件上传确认/回读失败时先执行 `issue attachment list KEY` 核查，避免重复上传。
+- 上传、下载与预览均不输出直传签名 URL 或表单凭证（含 `--raw`），评论附件下载手动跟随 302 跳转且绝不向存储目标转发 `X-Api-Key`；
+- `issue comment --file` 出现部分失败时会返回 `COMMENT_ATTACHMENT_PARTIAL` 与已创建 `comment_id`，请改用 `issue comment attachment upload` 补传剩余文件，严禁重跑 `issue comment`；
+- `issue comment update` 不支持 `--file`，已有评论补传或删除附件请使用 `issue comment attachment upload` / `remove --yes`；
+- 附件上传确认/回读失败时先执行对应 `list` 命令核查，避免重复上传。
 
 ### 5.6 个人通知
 

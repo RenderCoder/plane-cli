@@ -227,10 +227,13 @@ plane-cli issue relation list PROJ-12 --type blocked_by
 plane-cli issue relation create PROJ-12 --type blocked_by --target PROJ-10,PROJ-11
 ```
 
-### 正文图片与任务附件
+### 正文图片、评论附件与任务附件
 
-- **正文图片（`--image`）**：将 JPEG/PNG/WebP/GIF 嵌入任务描述或评论正文（依赖服务端 `description-assets` 增强；若未部署则返回 `DESCRIPTION_ASSET_API_UNAVAILABLE`，不自动回退为附件）。
-- **任务附件（`issue attachment`）**：通过标准附件接口上传 ZIP、PDF、办公文档、CSV 等任意允许类型。即使传入 `--raw` 也不输出上传凭证或签名存储地址。
+三类文件能力严格隔离，绝不混用或自动互相降级：
+
+- **正文图片（`--image`）**：将 JPEG/PNG/WebP/GIF 嵌入任务描述或评论正文（依赖服务端 `description-assets` 增强；若未部署则返回 `DESCRIPTION_ASSET_API_UNAVAILABLE`）。
+- **评论附件（`issue comment --file` / `issue comment attachment`）**：将 ZIP、PDF、HTML 报告、日志、办公文档、CSV 等文件挂载到指定评论下方（不改写 `comment_html`）。创建评论时可重复传入多个 `--file PATH`；若评论已创建但后续附件失败，CLI 返回 `COMMENT_ATTACHMENT_PARTIAL` 及已创建的 `comment_id`、已上传清单与补传命令（严禁重跑 `issue comment`）。`download` 手动解析 302 跳转且绝不向存储目标转发 `X-Api-Key`；`preview` 通过服务端安全预览接口保存 HTML 附件；`remove` 必须传 `--yes`。
+- **任务附件（`issue attachment`）**：通过标准附件接口上传文件到任务整体附件面板。即使传入 `--raw` 也不输出上传凭证或签名存储地址。
 
 ```bash
 # 正文图片
@@ -238,14 +241,22 @@ plane-cli issue comment PROJ-12 --body "已附截图" --image ./result.png
 plane-cli issue update PROJ-12 --description "更新架构图" --image ./a.png,./b.png
 plane-cli issue image download PROJ-12 <image-id> --output ./result.png
 
-# 任务附件
+# 评论附件（发评论直带或对已有评论管理）
+plane-cli issue comment PROJ-12 --body "已附测试报告与日志" --file ./bundle.zip --file ./report.html
+plane-cli issue comment attachment upload PROJ-12 <comment-id> --file ./extra.pdf
+plane-cli issue comment attachment list PROJ-12 <comment-id>
+plane-cli issue comment attachment download PROJ-12 <comment-id> <attachment-id> --output ./bundle.zip
+plane-cli issue comment attachment preview PROJ-12 <comment-id> <attachment-id> --output ./report.html
+plane-cli issue comment attachment remove PROJ-12 <comment-id> <attachment-id> --yes
+
+# 任务级附件
 plane-cli issue attachment upload PROJ-12 --file ./bundle.zip
 plane-cli issue attachment upload PROJ-12 --file ./export.custom --content-type text/csv
 plane-cli issue attachment list PROJ-12
 plane-cli issue attachment download PROJ-12 <attachment-id> --output ./bundle.zip
 ```
 
-两个下载命令均要求显式指定 `--output PATH`，默认拒绝覆盖已有文件（仅传入 `--force` 时允许覆盖）。
+所有下载与预览命令均要求显式指定 `--output PATH`，默认拒绝覆盖已有文件（仅传入 `--force` 时允许覆盖）；`text/html` 附件要求文件名为 `.html` 或 `.htm` 后缀。
 
 ### 个人通知
 
@@ -301,6 +312,7 @@ plane-cli intake list --project PROJ --status pending
 | `UNSUPPORTED` | 目标 Plane API 未提供该能力（如 `relation remove`、未开启 `--source` 响应头）。 |
 | `WRITE_VERIFY` | 写后回读发现显式日期或富文本结构未正确落库。 |
 | `WRITE_RESULT_UNKNOWN` | 评论写入超时或响应不完整；严禁盲目重发，先只读核查。 |
+| `COMMENT_ATTACHMENT_PARTIAL` | 评论已创建成功，但部分 `--file` 附件上传失败；使用返回的 `comment_id` 与 `issue comment attachment upload` 补传，严禁重跑 `issue comment`。 |
 | `DESCRIPTION_ASSET_API_UNAVAILABLE` | 目标服务端未部署 `description-assets`，停止并汇报，不要降级为附件。 |
 | `CHECKSUM_MISMATCH` | 下载的升级包 `.sha256` 校验失败，本机二进制未被改动。 |
 
