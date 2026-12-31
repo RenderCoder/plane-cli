@@ -1,0 +1,19 @@
+{
+  "name": "plane-cli-skills",
+  "description": "Standalone Plane CLI skill distribution for AI agents.",
+  "owner": {
+    "name": "plane-cli maintainers"
+  },
+  "plugins": [
+    {
+      "name": "plane-cli",
+      "description": "AI-agent-friendly Plane CLI skill for work items, hierarchies, relations, comments, attachments, and notifications.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/plane-cli",
+        "./skills/plane"
+      ]
+    }
+  ]
+}
